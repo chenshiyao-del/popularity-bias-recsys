@@ -6,6 +6,8 @@ measures. ARP is the average training popularity of the recommended items. Gini 
 measure how evenly recommendations spread over the catalog. Head/tail exposure gives the share of
 recommendations from the most popular items (the head, which together make up 20% of training
 interactions) versus everything else. Each run appends one row to results.csv.
+It also prints example recommendations for a few test users by item title, read from
+data/<category>_meta.parquet (written by prepare.py).
 
 
 Usage: python run.py <category> <k> <mostpop|itemcf|wmf|gru>
@@ -21,11 +23,13 @@ from models import itemcf, wmf, mostpop, gru
 cat, k_core, model = sys.argv[1], sys.argv[2], sys.argv[3]
 K = 10
 BATCH = 256
+N_EXAMPLES = 3
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 
-# Load the train/test split
+# Load the train/test split and item titles
 train = pd.read_parquet(f"data/{cat}_k{k_core}_train.parquet")
 test = pd.read_parquet(f"data/{cat}_k{k_core}_test.parquet")
+titles = pd.read_parquet(f"data/{cat}_meta.parquet", columns=["parent_asin", "title"]).dropna().set_index("parent_asin")["title"]
 
 # Map user and item ids to 0..n-1 and count item popularity
 u, users = pd.factorize(train.user_id)
@@ -112,4 +116,13 @@ for key, val in metrics.items():
     print(f"{key:24} {val}")
 pd.DataFrame([metrics]).to_csv("results.csv", mode="a", header=not os.path.exists("results.csv"), index=False)
 
+# Show a few test users' latest training items and their top recommendations by title
+name = lambda j: str(titles.get(items[j], items[j]))[:60]
+for t in range(min(N_EXAMPLES, len(test_u))):
+    print(f"\nuser {users[test_u[t]]} recently bought:")
+    for j in i[u == test_u[t]][-3:]:
+        print("    ", name(j))
+    print(f"  recommended (test item: {name(test_i[t])}):")
+    for j in recs[t, :5]:
+        print("  ->", name(j), "*" if j == test_i[t] else "")
 
