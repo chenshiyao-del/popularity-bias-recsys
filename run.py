@@ -8,7 +8,7 @@ recommendations from the most popular items (the head, which together make up 20
 interactions) versus everything else. Each run appends one row to results.csv.
 
 
-Usage: python run.py <category> <k> <mostpop|itemcf|wmf>
+Usage: python run.py <category> <k> <mostpop|itemcf|wmf|gru>
 """
 import os
 import sys
@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse
 import torch
-from models import itemcf, wmf, mostpop
+from models import itemcf, wmf, mostpop, gru
 
 cat, k_core, model = sys.argv[1], sys.argv[2], sys.argv[3]
 K = 10
@@ -63,6 +63,8 @@ elif model == "itemcf":
 elif model == "wmf":
     score = wmf.build(u, i, cnt, n_users, n_items, dev, row_slicer,
                       r = train["rating"].to_numpy())
+elif model == "gru":
+    score = gru.build(u, i, cnt, n_users, n_items, dev, row_slicer)
 
 
 # Recommend the top-K unseen items for every user
