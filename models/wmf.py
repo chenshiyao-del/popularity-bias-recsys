@@ -1,5 +1,4 @@
 import time
-
 import numpy as np
 import scipy.sparse as sp
 import torch
@@ -23,11 +22,6 @@ RATING_MAP = {
     1: (0.0, 1.00),
 }
 
-
-# ---------------------------------------------------------------------------
-# ALS solver: one half-step (solve every row of X with the other side Y fixed)
-#   (Y^T Y + sum_{j in S_u} (c_uj - 1) y_j y_j^T + REG*I) x_u = sum_{j in S_u} c_uj p_uj y_j
-# ---------------------------------------------------------------------------
 if HAVE_NUMBA:
     @njit(parallel=True, fastmath=True, cache=True)
     def _solve_rows(indptr, indices, cdata, pdata, Y, base, X):
@@ -35,7 +29,7 @@ if HAVE_NUMBA:
         for u in prange(n):
             s, e = indptr[u], indptr[u + 1]
             if e == s:
-                continue                      # no ratings -> vector stays 0
+                continue                    
             Yo = Y[indices[s:e]]
             c = cdata[s:e]
             Yw = Yo * (c - np.float32(1.0)).reshape(-1, 1)
@@ -104,7 +98,7 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer, r=None):
     u = np.asarray(u, dtype=np.int64)
     i = np.asarray(i, dtype=np.int64)
 
-    # Ratings -> preference + confidence
+
     if r is None:
         print("[WMF] no ratings passed -> treating every interaction as 5 stars (implicit WMF)")
         r = np.full(len(u), 5)
@@ -114,16 +108,14 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer, r=None):
     pref = pref_of[r]
     conf = 1.0 + ALPHA * weight_of[r]
 
-    # Sparse matrices, user-side and item-side
     C_ui = _csr(u, i, conf, (n_users, n_items))
     P_ui = _csr(u, i, pref, (n_users, n_items))
     C_iu, P_iu = C_ui.T.tocsr(), P_ui.T.tocsr()
     C_iu.sort_indices()
     P_iu.sort_indices()
-    # C and P must share one sparsity pattern (P keeps explicit 0s for negatives)
+    
     assert C_ui.nnz == P_ui.nnz == C_iu.nnz == P_iu.nnz
 
-    # Train with ALS
     rng = np.random.default_rng(SEED)
     X = (rng.standard_normal((n_users, DIM)) * 0.01).astype(np.float32)
     Y = (rng.standard_normal((n_items, DIM)) * 0.01).astype(np.float32)
@@ -135,8 +127,7 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer, r=None):
         Y = _als_step(C_iu, P_iu, X)
         print(f"iteration {it + 1}/{ITERATIONS} ({time.perf_counter() - t0:.1f}s)")
 
-    # Items with no training ratings have zero vectors and would score 0, which can beat
-    # real items for users whose scores are negative -> push them to the bottom.
+    
     Uw = torch.as_tensor(X, device=dev)
     Vw = torch.as_tensor(Y, device=dev)
     no_train = None
@@ -145,7 +136,6 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer, r=None):
         if mask.any():
             no_train = torch.as_tensor(mask, device=dev)
 
-    # Score = user vector . item vector
     def score(a, b, rows):
         s = Uw[a:b] @ Vw.T
         if no_train is not None:
