@@ -37,10 +37,10 @@ METRIC_NOTES = {
 MODEL_ORDER = ["mostpop", "itemcf", "wmf", "gru"]
 MODEL_LABELS = {"mostpop": "MostPop", "itemcf": "ItemCF", "wmf": "WMF", "gru": "GRU"}
 MODEL_COLORS = {
-    "mostpop": "#257de0",  # blue
-    "itemcf": "#f47230",   # orange
-    "wmf": "#00b894",      # aqua
-    "gru": "#f2a600",      # yellow
+    "mostpop": "#257de0",  
+    "itemcf": "#f47230",   
+    "wmf": "#00b894",     
+    "gru": "#f2a600",      
 }
 MODEL_MARKERS = {"mostpop": "o", "itemcf": "s", "wmf": "^", "gru": "D"}
 EXTRA_COLORS = ["#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -206,8 +206,6 @@ def main():
     parser.add_argument("--out", default=HERE / "figures", type=Path)
     parser.add_argument("--show", action="store_true", help="also open the figures")
     args = parser.parse_args()
-
-    # Each run writes into a new timestamped folder so earlier figures are kept.
     args.out = args.out / datetime.now().strftime("run_%Y%m%d_%H%M%S")
     args.out.mkdir(parents=True, exist_ok=False)
     df, models, datasets = load_results(args.csv)
