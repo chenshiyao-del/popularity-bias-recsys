@@ -11,7 +11,6 @@ Figures produced (each run saves to a new folder ./figures/run_<timestamp>/):
      one color + marker shape per model, one panel per category.
 
 Usage:
-    python plot_results.py
     python plot_results.py --csv results.csv --out figures --show
 """
 
@@ -34,8 +33,7 @@ METRIC_NOTES = {
     "Coverage": "share of catalog recommended, higher = less bias",
 }
 
-# Fixed model order -> fixed color and marker. Color follows the model, so a
-# model keeps its color in every figure even if some models are missing.
+
 MODEL_ORDER = ["mostpop", "itemcf", "wmf", "gru"]
 MODEL_LABELS = {"mostpop": "MostPop", "itemcf": "ItemCF", "wmf": "WMF", "gru": "GRU"}
 MODEL_COLORS = {
@@ -54,7 +52,6 @@ GRID = "#e6e6e6"
 
 
 def style_axes(ax):
-    """Recessive axes: no top/right spines, light horizontal grid behind data."""
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
@@ -76,16 +73,13 @@ def fmt_value(v):
 
 def load_results(csv_path):
     df = pd.read_csv(csv_path)
-    # The CSV can contain repeated runs of the same experiment; keep the latest.
     df = df.drop_duplicates(subset=["category", "k_core", "model"], keep="last")
 
-    # Label each dataset; add the k-core only if a category has several.
     multi_k = df.groupby("category")["k_core"].nunique() > 1
     df["dataset"] = [
         f"{c} (k={k})" if multi_k[c] else c for c, k in zip(df["category"], df["k_core"])
     ]
 
-    # Models in fixed order first, any unknown models after them.
     models = [m for m in MODEL_ORDER if m in set(df["model"])]
     models += sorted(set(df["model"]) - set(MODEL_ORDER))
     for i, m in enumerate(m for m in models if m not in MODEL_COLORS):
@@ -96,10 +90,9 @@ def load_results(csv_path):
     return df, models, datasets
 
 
-# --------------------------------------------------------------------------- #
-# Figure 1: one grouped bar chart per metric
-# --------------------------------------------------------------------------- #
+
 def plot_metric_bars(ax, df, metric, models, datasets, show_legend=True):
+    """ Grouping charts by metric"""
     n = len(models)
     group_width = 0.8
     bar_width = group_width / n
@@ -147,7 +140,7 @@ def make_metric_figures(df, models, datasets, out_dir):
         fig.savefig(out_dir / f"metric_{safe}.png", dpi=200)
         plt.close(fig)
 
-    # Combined overview: all metrics in one figure, legend shared.
+
     fig, axes = plt.subplots(2, 3, figsize=(3 * width * 0.85, 8))
     axes = axes.ravel()
     for ax, metric in zip(axes, METRICS):
@@ -163,9 +156,7 @@ def make_metric_figures(df, models, datasets, out_dir):
     return fig
 
 
-# --------------------------------------------------------------------------- #
-# Figure 2: accuracy vs. bias trade-off scatter
-# --------------------------------------------------------------------------- #
+
 def make_tradeoff_figure(df, models, datasets, out_dir):
     n = len(datasets)
     fig, axes = plt.subplots(1, n, figsize=(max(7, 5.2 * n), 5.2), squeeze=False)
@@ -199,7 +190,6 @@ def make_tradeoff_figure(df, models, datasets, out_dir):
                      color=TEXT_PRIMARY, fontweight="bold")
 
     handles, labels = axes[0].get_legend_handles_labels()
-    # Legend in its own row below the panels so it never overlaps the title.
     fig.legend(handles, labels, loc="lower center", ncol=len(models), frameon=False,
                fontsize=10, labelcolor=TEXT_PRIMARY, bbox_to_anchor=(0.5, 0.01))
     fig.suptitle("Accuracy vs. popularity bias trade-off", x=0.01, ha="left",
