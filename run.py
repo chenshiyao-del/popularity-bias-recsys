@@ -123,6 +123,6 @@ for t in range(min(N_EXAMPLES, len(test_u))):
     for j in i[u == test_u[t]][-3:]:
         print("    ", name(j))
     print(f"  recommended (test item: {name(test_i[t])}):")
-    for j in recs[t, :5]:
+    for j in recs[t]:
         print("  ->", name(j), "*" if j == test_i[t] else "")
 
