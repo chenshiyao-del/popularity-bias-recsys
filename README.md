@@ -2,6 +2,8 @@
 
 Amazon Reviews 2023 data: https://amazon-reviews-2023.github.io/
 
+Please use the link above to download the review and meta datasets for the following catagories: Arts_Crafts_and_Sewing, Beauty_and_Personal_Care, and Amazon_Fashion. 
+
 ```
 pip install -r requirements.txt
 python prepare.py (Catagory_name) meta_(Catagory_Name).jsonl   # clean reviews + item metadata
