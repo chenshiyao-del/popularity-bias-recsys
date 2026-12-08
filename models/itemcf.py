@@ -12,7 +12,6 @@ import torch
 NEIGHBORS = 100
 BATCH = 256
 
-
 def build(u, i, cnt, n_users, n_items, dev, row_slicer):
     """Compute the item-item similarity matrix.
 
@@ -26,12 +25,10 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer):
     Returns:
         score(a, b, rows): scores of every item for users a..b-1, where rows is their interaction matrix.
     """
-    # Normalize each item's column so dot products become cosine similarities
     w = (1 / np.sqrt(cnt[i])).astype(np.float32)
     Rn = torch.sparse_coo_tensor(torch.tensor(np.vstack([u, i])), torch.tensor(w), (n_users, n_items)).coalesce().to(dev)
     item_rows = row_slicer(i, u, w, n_users)
 
-    # Compute similarities in batches of items and keep each item's top neighbors
     sim_r, sim_c, sim_v = [], [], []
     for a in range(0, n_items, BATCH):
         b = min(a + BATCH, n_items)
@@ -45,7 +42,6 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer):
         print(f"similarity: {b:,}/{n_items:,} items", end="\r")
     del Rn
 
-    # Assemble the sparse similarity matrix used for scoring
     sim = torch.sparse_coo_tensor(torch.stack([torch.cat(sim_r), torch.cat(sim_c)]), torch.cat(sim_v),
                                   (n_items, n_items)).coalesce().to(dev)
     return lambda a, b, rows: torch.sparse.mm(rows, sim).to_dense()

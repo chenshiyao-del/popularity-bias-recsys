@@ -1,3 +1,9 @@
+"""Weighted matrix factorization: learn a vector per user and per item with alternating least squares.
+
+An item's score for a user is the dot product of their vectors. Ratings set each interaction's
+preference (3-5 stars = liked, 1-2 = disliked) and how much it counts (RATING_MAP, ALPHA).
+Settings: DIM = vector size, ITERATIONS = ALS rounds, REG = regularization.
+"""
 import time
 import numpy as np
 import scipy.sparse as sp

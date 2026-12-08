@@ -10,28 +10,36 @@ from torch.utils.data import DataLoader, TensorDataset
 
 SEQ_LEN, DIM, EPOCHS, BATCH = 5, 64, 5, 64
 
-
 class GRUModel(nn.Module):
     def __init__(self, n_items):
         super().__init__()
-        self.emb = nn.Embedding(n_items + 1, DIM)   # item id -> vector (id 0 = empty)
+        self.emb = nn.Embedding(n_items + 1, DIM)   
         self.gru = nn.GRU(DIM, DIM, batch_first=True)
-        self.out = nn.Linear(DIM, n_items)          # one score per item
+        self.out = nn.Linear(DIM, n_items)         
 
     def forward(self, x):
         h, _ = self.gru(self.emb(x))
-        return self.out(h[:, -1])                   # output after the last item
-
+        return self.out(h[:, -1])                  
 
 def build(u, i, cnt, n_users, n_items, dev, row_slicer):
-    # Each user's last SEQ_LEN+1 items (ids +1, so 0 = empty), front-padded with 0
+    """Train the GRU to predict each user's last training item from the SEQ_LEN items before it.
+
+    Args:
+        u, i: user and item index of every training interaction, sorted by user, then time.
+        cnt: number of training interactions per item (unused here).
+        n_users, n_items: number of users and items.
+        dev: torch device ("cuda" or "cpu").
+        row_slicer: helper from run.py for pulling sparse rows onto the GPU (unused here).
+
+    Returns:
+        score(a, b, rows): scores of every item for users a..b-1, from their last SEQ_LEN items.
+    """
     seqs = np.zeros((n_users, SEQ_LEN + 1), dtype=np.int64)
     for user, items in enumerate(np.split(i + 1, np.flatnonzero(np.diff(u)) + 1)):
         last = items[-(SEQ_LEN + 1):]
         seqs[user, -len(last):] = last
     seqs = torch.tensor(seqs)
 
-    # Train: input = all but the last item, label = the last item
     X, y = seqs[:, :-1], seqs[:, -1] - 1
     loader = DataLoader(TensorDataset(X, y), batch_size=BATCH, shuffle=True)
 
@@ -47,7 +55,6 @@ def build(u, i, cnt, n_users, n_items, dev, row_slicer):
             optimizer.zero_grad()
         print(f"epoch {epoch + 1}: loss {loss.item():.4f}")
 
-    # Score: input = the user's most recent SEQ_LEN items
     model.eval()
     def score(a, b, rows):
         with torch.no_grad():
